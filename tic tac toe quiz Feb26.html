@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Imperium: Tic Tac Toe</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Lato:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-texture: radial-gradient(circle at 50% 50%, #f7f5f0 0%, #e6e2d6 100%);
+            --text-color: #2c2c2c;
+            --gold-primary: #c5a059;
+            --gold-highlight: #e6c888;
+            --panel-bg: rgba(255, 255, 255, 0.85);
+            --cell-bg: #ffffff;
+            --cell-hover: #f9f9f9;
+            --win-color: #d4af37;
+            --win-text: #ffffff;
+            --quiz-correct: #2ed573;
+            --quiz-wrong: #ff4757;
+            --board-shadow: 0 10px 25px rgba(0,0,0,0.2);
+        }
+
+        [data-theme="night"] {
+            --bg-texture: linear-gradient(135deg, #1a1a1d 0%, #2c2c32 100%);
+            --text-color: #e0e0e0;
+            --gold-primary: #b8860b;
+            --gold-highlight: #daa520;
+            --panel-bg: rgba(30, 30, 35, 0.9);
+            --cell-bg: #2c2c32;
+            --cell-hover: #3a3a40;
+            --win-color: #ffd700;
+            --win-text: #000;
+            --board-shadow: 0 10px 25px rgba(0,0,0,0.5);
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            margin: 0; padding: 0;
+            background: var(--bg-texture);
+            color: var(--text-color);
+            font-family: 'Lato', sans-serif;
+            display: flex; flex-direction: column;
+            align-items: center; min-height: 100vh;
+            transition: background 0.5s ease, color 0.5s ease;
+            overflow-x: hidden;
+        }
+
+        /* === LETTER TRAIL BACKGROUND === */
+        #trail-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        header {
+            width: 100%; max-width: 600px; padding: 1rem;
+            display: flex; justify-content: space-between; align-items: center; 
+            z-index: 10; position: relative;
+        }
+
+        .logo {
+            font-family: 'Cinzel', serif; font-weight: 700; font-size: 1.5rem;
+            color: var(--gold-primary); display: flex; align-items: center; gap: 0.5rem;
+            text-shadow: 0 2px 4px rgba(255,255,255,0.5);
+        }
+
+        .top-actions { display: flex; gap: 0.5rem; }
+
+        button.icon-btn {
+            background: none; border: 1px solid var(--gold-primary);
+            color: var(--gold-primary); padding: 0.5rem; border-radius: 50%;
+            cursor: pointer; transition: all 0.2s; width: 40px; height: 40px; font-size: 1.2rem;
+            position: relative; z-index: 11;
+        }
+        button.icon-btn:hover {
+            background: var(--gold-primary); color: var(--cell-bg); transform: translateY(-2px);
+        }
+
+        #victory-banner {
+            width: 100%; max-width: 600px; text-align: center; padding: 0.5rem;
+            margin-bottom: 1rem; font-family: 'Cinzel', serif; font-weight: 700;
+            color: var(--win-text); background: var(--gold-primary); border-radius: 4px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2); opacity: 0; transform: translateY(-10px);
+            transition: opacity 0.3s, transform 0.3s; pointer-events: none; height: 0; overflow: hidden;
+            z-index: 11; position: relative;
+        }
+        #victory-banner.visible {
+            opacity: 1; transform: translateY(0); height: auto; padding: 0.8rem;
+        }
+
+        .scoreboard {
+            display: flex; justify-content: center; gap: 2rem; margin-bottom: 1rem;
+            font-family: 'Cinzel', serif; font-size: 1.1rem; color: var(--text-color);
+            background: var(--panel-bg); padding: 0.5rem 1.5rem; border-radius: 50px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1); z-index: 11; position: relative;
+            backdrop-filter: blur(5px);
+        }
+        .score-item span { font-weight: 700; color: var(--gold-primary); }
+
+        main {
+            flex: 1; display: flex; flex-direction: column;
+            justify-content: center; align-items: center; width: 100%; 
+            position: relative; z-index: 10;
+        }
+
+        .board {
+            display: grid; grid-template-columns: repeat(3, 1fr); gap: 1vmin;
+            width: 85vmin; height: 85vmin; max-width: 500px; max-height: 500px;
+            background: var(--gold-primary); padding: 1vmin; border-radius: 12px;
+            box-shadow: var(--board-shadow);
+        }
+
+        .cell {
+            background: var(--cell-bg); border: none; border-radius: 8px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 12vmin; cursor: pointer;
+            transition: transform 0.1s, background 0.2s;
+            color: var(--text-color); font-family: 'Cinzel', serif;
+        }
+        @media (min-width: 600px) { .cell { font-size: 4rem; } }
+        .cell:hover:not(:disabled) { background: var(--cell-hover); transform: scale(0.98); }
+        .cell:active:not(:disabled) { transform: scale(0.95); }
+        .cell:disabled { cursor: default; opacity: 0.6; }
+        .cell.win {
+            background: var(--win-color); color: var(--win-text);
+            box-shadow: 0 0 15px var(--gold-highlight); animation: pulse 1.5s infinite;
+        }
+
+        dialog {
+            margin: auto; background: var(--panel-bg); border: 2px solid var(--gold-primary);
+            border-radius: 12px; padding: 2rem; width: 90%; max-width: 450px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5); backdrop-filter: blur(10px);
+            color: var(--text-color); z-index: 100; position: relative;
+        }
+        dialog::backdrop { background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(2px); }
+        dialog h2 {
+            font-family: 'Cinzel', serif; color: var(--gold-primary); margin-top: 0;
+            text-align: center; border-bottom: 1px solid var(--gold-primary); padding-bottom: 0.5rem;
+        }
+
+        .setting-group { margin-bottom: 1.5rem; }
+        .setting-group label {
+            display: block; margin-bottom: 0.5rem; font-weight: 700;
+            font-size: 0.9rem; text-transform: uppercase; letter-spacing: 1px;
+        }
+        .radio-group { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+        .radio-option { flex: 1; position: relative; }
+        .radio-option input { position: absolute; opacity: 0; width: 0; height: 0; }
+        .radio-option label {
+            display: block; text-align: center; padding: 0.5rem;
+            background: rgba(0,0,0,0.05); border: 1px solid transparent;
+            border-radius: 4px; cursor: pointer; transition: all 0.2s;
+            font-weight: normal; text-transform: none; font-size: 0.9rem;
+        }
+        .radio-option input:checked + label {
+            background: var(--gold-primary); color: var(--cell-bg);
+            font-weight: 700; border-color: var(--gold-primary);
+        }
+
+        .btn-primary {
+            background: var(--gold-primary); color: var(--cell-bg); border: none;
+            padding: 0.6rem 1.5rem; border-radius: 4px; font-weight: 700;
+            cursor: pointer; font-family: 'Cinzel', serif; transition: opacity 0.2s;
+        }
+        .btn-primary:hover { opacity: 0.9; }
+
+        /* === QUIZ STYLES === */
+        #quiz-dialog { max-width: 500px; }
+        .quiz-header {
+            text-align: center; margin-bottom: 1.5rem; padding-bottom: 1rem;
+            border-bottom: 1px solid var(--gold-primary);
+        }
+        .quiz-header h3 {
+            font-family: 'Cinzel', serif; color: var(--gold-primary); margin: 0; font-size: 1.3rem;
+        }
+        .quiz-question {
+            font-size: 1.2rem; font-weight: 600; margin-bottom: 1.5rem;
+            text-align: center; line-height: 1.4; min-height: 3rem;
+        }
+        .quiz-question .blank {
+            display: inline-block; min-width: 70px;
+            border-bottom: 2px dashed var(--gold-primary);
+            margin: 0 4px; text-align: center;
+        }
+        .quiz-options { display: flex; flex-direction: column; gap: 0.8rem; margin-bottom: 1.5rem; }
+        .quiz-option {
+            background: var(--cell-bg); border: 2px solid var(--gold-primary);
+            border-radius: 8px; padding: 0.8rem 1rem; cursor: pointer;
+            transition: all 0.2s; font-size: 1rem; text-align: center;
+            color: var(--text-color);
+        }
+        .quiz-option:hover { background: var(--cell-hover); transform: translateX(4px); }
+        .quiz-option.selected {
+            background: var(--gold-primary); color: var(--cell-bg); font-weight: 700;
+        }
+        .quiz-option.correct {
+            background: var(--quiz-correct); color: #fff; border-color: var(--quiz-correct);
+            animation: pulse-correct 0.5s;
+        }
+        .quiz-option.wrong {
+            background: var(--quiz-wrong); color: #fff; border-color: var(--quiz-wrong);
+            animation: pulse-wrong 0.5s;
+        }
+        .quiz-feedback {
+            text-align: center; font-weight: 700; font-size: 1.3rem;
+            min-height: 2rem; margin: 1rem 0; padding: 0.5rem;
+            border-radius: 8px; opacity: 0; transition: opacity 0.3s;
+        }
+        .quiz-feedback.visible { opacity: 1; }
+        .quiz-feedback.correct { color: var(--quiz-correct); background: rgba(46,213,115,0.15); }
+        .quiz-feedback.wrong { color: var(--quiz-wrong); background: rgba(255,71,87,0.15); }
+        .quiz-actions { display: flex; justify-content: center; gap: 1rem; }
+        .btn-quiz {
+            padding: 0.7rem 2rem; border: none; border-radius: 8px;
+            font-weight: 700; font-family: 'Cinzel', serif; cursor: pointer;
+            transition: all 0.2s; font-size: 1rem;
+        }
+        .btn-submit { background: var(--gold-primary); color: var(--cell-bg); }
+        .btn-submit:hover { opacity: 0.9; transform: translateY(-2px); }
+        .btn-submit:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+        .btn-next { background: var(--quiz-correct); color: #fff; display: none; }
+        .btn-next.visible { display: inline-block; animation: fadeIn 0.3s; }
+        .btn-next:hover { transform: translateY(-2px); }
+
+        @keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.02)} }
+        @keyframes pulse-correct { 0%,100%{transform:scale(1)} 50%{transform:scale(1.02)} }
+        @keyframes pulse-wrong { 0%,100%{transform:scale(1)} 50%{transform:scale(0.98)} }
+        @keyframes fadeIn { from{opacity:0} to{opacity:1} }
+
+        #confetti-canvas {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; z-index: 100;
+        }
+        .sr-only {
+            position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+            overflow: hidden; clip: rect(0,0,0,0); border: 0;
+        }
+        @media (prefers-reduced-motion: reduce) {
+            * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+        }
+        @media (max-width: 480px) {
+            .quiz-question { font-size: 1.1rem; }
+            .quiz-option { padding: 0.7rem; font-size: 0.95rem; }
+            header { padding: 0.5rem; }
+            .logo { font-size: 1.2rem; }
+            .scoreboard { gap: 1rem; font-size: 0.95rem; padding: 0.5rem 1rem; }
+        }
+    </style>
+</head>
+<body>
+    <!-- Letter Trail Canvas -->
+    <canvas id="trail-canvas"></canvas>
+    <!-- Confetti Canvas -->
+    <canvas id="confetti-canvas"></canvas>
+
+    <header>
+        <div class="logo"><span>🏛️</span> IMPERIUM</div>
+        <div class="top-actions">
+            <button class="icon-btn" id="btn-new-round" aria-label="New Round">↻</button>
+            <button class="icon-btn" id="btn-settings" aria-label="Customize">⚙</button>
+            <button class="icon-btn" id="btn-reset-scores" aria-label="Reset Scores">🗑</button>
+        </div>
+    </header>
+
+    <div id="victory-banner" role="alert" aria-live="polite"></div>
+
+    <div class="scoreboard" aria-label="Scoreboard">
+        <div class="score-item">X: <span id="score-x-val">0</span></div>
+        <div class="score-item">Draw: <span id="score-draw-val">0</span></div>
+        <div class="score-item">O: <span id="score-o-val">0</span></div>
+    </div>
+
+    <main>
+        <div class="board" id="board" role="grid" aria-label="Tic Tac Toe Board">
+            <div class="cell" data-index="0" role="gridcell" tabindex="0"></div>
+            <div class="cell" data-index="1" role="gridcell" tabindex="0"></div>
+            <div class="cell" data-index="2" role="gridcell" tabindex="0"></div>
+            <div class="cell" data-index="3" role="gridcell" tabindex="0"></div>
+            <div class="cell" data-index="4" role="gridcell" tabindex="0"></div>
+            <div class="cell" data-index="5" role="gridcell" tabindex="0"></div>
+            <div class="cell" data-index="6" role="gridcell" tabindex="0"></div>
+            <div class="cell" data-index="7" role="gridcell" tabindex="0"></div>
+            <div class="cell" data-index="8" role="gridcell" tabindex="0"></div>
+        </div>
+        <div class="sr-only" id="game-status" aria-live="polite"></div>
+    </main>
+
+    <dialog id="settings-dialog">
+        <h2>Customize Campaign</h2>
+        <form method="dialog" id="settings-form">
+            <div class="setting-group">
+                <label>Theme</label>
+                <div class="radio-group">
+                    <div class="radio-option"><input type="radio" name="theme" id="theme-day" value="day" checked><label for="theme-day">Marble Day</label></div>
+                    <div class="radio-option"><input type="radio" name="theme" id="theme-night" value="night"><label for="theme-night">Night Legion</label></div>
+                </div>
+            </div>
+            <div class="setting-group">
+                <label>Glyphs</label>
+                <div class="radio-group">
+                    <div class="radio-option"><input type="radio" name="glyphs" id="glyph-std" value="std" checked><label for="glyph-std">X / O</label></div>
+                    <div class="radio-option"><input type="radio" name="glyphs" id="glyph-rom" value="rom"><label for="glyph-rom">⚔ / 🌿</label></div>
+                </div>
+            </div>
+            <div class="setting-group">
+                <label>Opponent</label>
+                <div class="radio-group">
+                    <div class="radio-option"><input type="radio" name="mode" id="mode-pvp" value="pvp" checked><label for="mode-pvp">2 Player</label></div>
+                    <div class="radio-option"><input type="radio" name="mode" id="mode-ai" value="ai"><label for="mode-ai">Vs AI</label></div>
+                </div>
+            </div>
+            <div class="setting-group" id="ai-difficulty-group" style="display:none;">
+                <label>AI Discipline</label>
+                <div class="radio-group">
+                    <div class="radio-option"><input type="radio" name="difficulty" id="diff-reckless" value="reckless"><label for="diff-reckless">Reckless</label></div>
+                    <div class="radio-option"><input type="radio" name="difficulty" id="diff-pragmatic" value="pragmatic" checked><label for="diff-pragmatic">Pragmatic</label></div>
+                    <div class="radio-option"><input type="radio" name="difficulty" id="diff-perfect" value="perfect"><label for="diff-perfect">Perfect</label></div>
+                </div>
+            </div>
+            <div class="setting-group">
+                <label>First Move</label>
+                <div class="radio-group">
+                    <div class="radio-option"><input type="radio" name="starter" id="starter-x" value="X" checked><label for="starter-x">Player X</label></div>
+                    <div class="radio-option"><input type="radio" name="starter" id="starter-o" value="O"><label for="starter-o">Player O</label></div>
+                </div>
+            </div>
+            <div class="dialog-actions"><button type="button" class="btn-primary" id="btn-save-settings">Save & Apply</button></div>
+        </form>
+    </dialog>
+
+    <dialog id="quiz-dialog">
+        <div class="quiz-header">
+            <h3>📜 Grammar Challenge</h3>
+            <p style="margin:0.5rem 0 0;font-size:0.9rem;opacity:0.8">Answer correctly to make your move!</p>
+        </div>
+        <div class="quiz-question" id="quiz-question"></div>
+        <div class="quiz-options" id="quiz-options" role="radiogroup"></div>
+        <div class="quiz-feedback" id="quiz-feedback" role="status" aria-live="polite"></div>
+        <div class="quiz-actions">
+            <button type="button" class="btn-quiz btn-submit" id="btn-submit-answer" disabled>Submit Answer</button>
+            <button type="button" class="btn-quiz btn-next" id="btn-next-question">Next Question</button>
+        </div>
+    </dialog>
+
+    <script>
+        // ============================================
+        // 🔗 СВЯЗЬ С РОДИТЕЛЬСКИМ ОКНОМ (ПЕРЕМЕЩЕНО ВВЕРХ!)
+        // ============================================
+        function sendResultToParent(success) {
+            window.parent.postMessage({
+                type: 'taskCompleted',
+                success: success,
+                timestamp: new Date().getTime()
+            }, '*'); // В продакшене замените '*' на ваш домен
+        }
+
+        // === QUIZ DATA ===
+        const QUIZ_QUESTIONS = [
+            ["Look! The cat ___ on the sofa.", "sleep", "is sleeping", "sleeps", 2],
+            ["I ___ my homework now.", "am doing", "do", "is doing", 1],
+            ["They ___ football in the park.", "are playing", "play", "is playing", 1],
+            ["She ___ a beautiful song right now.", "is singing", "sing", "sings", 1],
+            ["We ___ to music at the moment.", "are listening", "listen", "is listening", 1],
+            ["He ___ TV right now.", "watches", "is watching", "watch", 2],
+            ["The birds ___ in the sky now.", "are flying", "fly", "is flying", 1],
+            ["My mom ___ dinner now.", "is cooking", "cook", "cooks", 1],
+            ["You ___ very fast!", "are running", "run", "is running", 1],
+            ["The baby ___ in the crib at the moment.", "is sleeping", "sleep", "sleeps", 1],
+            ["What ___ you doing now?", "am", "is", "are", 3],
+            ["The dog ___ its tail now.", "is wagging", "wag", "wags", 1],
+            ["I ___ a red balloon in my hand.", "am holding", "hold", "holds", 1],
+            ["They ___ to school now.", "are walking", "walk", "is walking", 1],
+            ["She ___ her teeth at the moment.", "is brushing", "brush", "brushes", 1],
+            ["We ___ a fun game right now.", "are playing", "play", "is playing", 1],
+            ["He ___ an apple now.", "is eating", "eat", "eats", 1],
+            ["The children ___ in the pool now.", "are swimming", "swim", "is swimming", 1],
+            ["Look! It ___ outside.", "is raining", "rain", "rains", 1],
+            ["I ___ a picture now.", "am drawing", "draw", "draws", 1]
+        ];
+
+        // === STATE ===
+        const state = {
+            board: Array(9).fill(null),
+            currentPlayer: 'X',
+            gameActive: true,
+            scores: { X: 0, O: 0, Draw: 0 },
+            settings: { theme:'day', glyphs:'std', mode:'pvp', difficulty:'pragmatic', starter:'X' },
+            quiz: { question:null, selected:null, awaiting:false, pendingMove:null }
+        };
+
+        // === DOM ELEMENTS ===
+        const boardEl = document.getElementById('board');
+        const cells = document.querySelectorAll('.cell');
+        const statusEl = document.getElementById('game-status');
+        const victoryBanner = document.getElementById('victory-banner');
+        const scoreX = document.getElementById('score-x-val');
+        const scoreO = document.getElementById('score-o-val');
+        const scoreDraw = document.getElementById('score-draw-val');
+        const settingsDialog = document.getElementById('settings-dialog');
+        const quizDialog = document.getElementById('quiz-dialog');
+        const aiDiffGroup = document.getElementById('ai-difficulty-group');
+        const confettiCanvas = document.getElementById('confetti-canvas');
+        const ctxConfetti = confettiCanvas.getContext('2d');
+        const quizQuestionEl = document.getElementById('quiz-question');
+        const quizOptionsEl = document.getElementById('quiz-options');
+        const quizFeedbackEl = document.getElementById('quiz-feedback');
+        const btnSubmit = document.getElementById('btn-submit-answer');
+        const btnNext = document.getElementById('btn-next-question');
+
+        const WIN_CONDS = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+        const GLYPHS = { std:{X:'✕',O:'○'}, rom:{X:'⚔',O:'🌿'} };
+
+        // === LETTER TRAIL LOGIC ===
+        const trailCanvas = document.getElementById('trail-canvas');
+        const ctxTrail = trailCanvas.getContext('2d');
+        let trailParticles = [];
+        const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+        const colors = ['#c5a059', '#ff4757', '#2ed573', '#1e90ff', '#ffa502', '#ffffff'];
+
+        function resizeTrailCanvas() {
+            trailCanvas.width = window.innerWidth;
+            trailCanvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeTrailCanvas);
+        resizeTrailCanvas();
+
+        class LetterParticle {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.char = letters[Math.floor(Math.random() * letters.length)];
+                this.color = colors[Math.floor(Math.random() * colors.length)];
+                this.size = Math.random() * 20 + 14;
+                this.vx = (Math.random() - 0.5) * 4;
+                this.vy = (Math.random() - 0.5) * 4;
+                this.life = 1.0;
+                this.decay = Math.random() * 0.015 + 0.005;
+                this.rotation = Math.random() * Math.PI * 2;
+                this.rotSpeed = (Math.random() - 0.5) * 0.2;
+            }
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.life -= this.decay;
+                this.rotation += this.rotSpeed;
+                this.vx *= 0.98;
+                this.vy *= 0.98;
+            }
+            draw() {
+                ctxTrail.save();
+                ctxTrail.translate(this.x, this.y);
+                ctxTrail.rotate(this.rotation);
+                ctxTrail.globalAlpha = this.life;
+                ctxTrail.fillStyle = this.color;
+                ctxTrail.font = `bold ${this.size}px Lato`;
+                ctxTrail.textAlign = 'center';
+                ctxTrail.textBaseline = 'middle';
+                ctxTrail.fillText(this.char, 0, 0);
+                ctxTrail.restore();
+            }
+        }
+
+        function animateTrail() {
+            ctxTrail.clearRect(0, 0, trailCanvas.width, trailCanvas.height);
+            for (let i = 0; i < trailParticles.length; i++) {
+                trailParticles[i].update();
+                trailParticles[i].draw();
+                if (trailParticles[i].life <= 0) {
+                    trailParticles.splice(i, 1);
+                    i--;
+                }
+            }
+            requestAnimationFrame(animateTrail);
+        }
+
+        let lastMouseX = 0, lastMouseY = 0;
+        window.addEventListener('mousemove', (e) => {
+            const dist = Math.hypot(e.clientX - lastMouseX, e.clientY - lastMouseY);
+            if (dist > 10) {
+                for (let i = 0; i < 2; i++) {
+                    trailParticles.push(new LetterParticle(e.clientX, e.clientY));
+                }
+                lastMouseX = e.clientX;
+                lastMouseY = e.clientY;
+            }
+        });
+
+        animateTrail();
+
+        // === CORE FUNCTIONS ===
+        function updateScoreboard() {
+            scoreX.textContent = state.scores.X;
+            scoreO.textContent = state.scores.O;
+            scoreDraw.textContent = state.scores.Draw;
+        }
+
+        function updateStatus(msg) { statusEl.textContent = msg; }
+        function applyTheme() { document.documentElement.setAttribute('data-theme', state.settings.theme); }
+
+        function clearBoard() {
+            cells.forEach(c => { c.textContent=''; c.className='cell'; c.style.pointerEvents='auto'; c.tabIndex=0; });
+        }
+
+        function newRound() {
+            state.board.fill(null);
+            state.gameActive = true;
+            state.currentPlayer = state.settings.starter;
+            victoryBanner.classList.remove('visible');
+            clearBoard();
+            updateStatus(`Player ${state.currentPlayer}'s Turn`);
+            if (state.settings.mode==='ai' && state.currentPlayer==='O') setTimeout(makeAIMove, 500);
+        }
+
+        function checkWin() {
+            return WIN_CONDS.some(([a,b,c]) => {
+                if (state.board[a] && state.board[a]===state.board[b] && state.board[a]===state.board[c]) {
+                    [a,b,c].forEach(i => cells[i].classList.add('win'));
+                    return true;
+                }
+                return false;
+            });
+        }
+
+        function checkDraw() { return state.board.every(c => c !== null); }
+
+        function endGame(isDraw) {
+            state.gameActive = false;
+            if (isDraw) {
+                state.scores.Draw++;
+                updateStatus("It's a Draw!");
+                victoryBanner.textContent = "STALEMATE";
+            } else {
+                state.scores[state.currentPlayer]++;
+                const name = state.settings.glyphs==='rom' 
+                    ? (state.currentPlayer==='X'?'GLADIUS':'LAUREL') : state.currentPlayer;
+                updateStatus(`Player ${state.currentPlayer} Wins!`);
+                victoryBanner.textContent = `VICTORY: ${name}`;
+                fireConfetti();
+                
+                // ✅ ОТПРАВЛЯЕМ СИГНАЛ РОДИТЕЛЮ ПРИ ПОБЕДЕ ИГРОКА X
+                if (state.currentPlayer === 'X') {
+                    sendResultToParent(true);
+                }
+            }
+            victoryBanner.classList.add('visible');
+            updateScoreboard();
+        }
+
+        function makeMove(idx) {
+            state.board[idx] = state.currentPlayer;
+            cells[idx].textContent = GLYPHS[state.settings.glyphs][state.currentPlayer];
+            cells[idx].classList.add(state.currentPlayer.toLowerCase());
+            
+            if (checkWin()) endGame(false);
+            else if (checkDraw()) endGame(true);
+            else {
+                state.currentPlayer = state.currentPlayer==='X'?'O':'X';
+                updateStatus(`Player ${state.currentPlayer}'s Turn`);
+                if (state.settings.mode==='ai' && state.currentPlayer==='O' && state.gameActive)
+                    setTimeout(makeAIMove, 400);
+            }
+        }
+
+        // === QUIZ SYSTEM ===
+        function showQuiz(pendingIdx) {
+            state.quiz.pendingMove = pendingIdx;
+            state.quiz.awaiting = true;
+            state.quiz.selected = null;
+            state.quiz.question = QUIZ_QUESTIONS[Math.floor(Math.random()*QUIZ_QUESTIONS.length)];
+            
+            const [q, o1, o2, o3] = state.quiz.question;
+            quizQuestionEl.innerHTML = q.replace('___', '<span class="blank">___</span>');
+            
+            quizOptionsEl.innerHTML = '';
+            [o1,o2,o3].forEach((opt, i) => {
+                const btn = document.createElement('button');
+                btn.className = 'quiz-option';
+                btn.textContent = opt;
+                btn.dataset.idx = i+1;
+                btn.onclick = () => selectOption(btn, i+1);
+                quizOptionsEl.appendChild(btn);
+            });
+            
+            quizFeedbackEl.textContent = '';
+            quizFeedbackEl.className = 'quiz-feedback';
+            btnSubmit.disabled = true;
+            btnSubmit.style.display = 'inline-block';
+            btnNext.classList.remove('visible');
+            
+            cells.forEach(c => { c.style.pointerEvents='none'; c.tabIndex=-1; });
+            quizDialog.showModal();
+        }
+
+        function selectOption(btn, num) {
+            if (!state.quiz.awaiting || quizFeedbackEl.classList.contains('visible')) return;
+            document.querySelectorAll('.quiz-option').forEach(b => b.classList.remove('selected'));
+            btn.classList.add('selected');
+            state.quiz.selected = num;
+            btnSubmit.disabled = false;
+        }
+
+        function submitAnswer() {
+            if (!state.quiz.selected) return;
+            const correct = state.quiz.question[4];
+            const isCorrect = state.quiz.selected === correct;
+            
+            quizFeedbackEl.textContent = isCorrect ? 'Well done!' : 'Try again!';
+            quizFeedbackEl.classList.add('visible', isCorrect?'correct':'wrong');
+            
+            document.querySelectorAll('.quiz-option').forEach((btn, i) => {
+                if (i+1 === correct) btn.classList.add('correct');
+                if (i+1 === state.quiz.selected && !isCorrect) btn.classList.add('wrong');
+                btn.disabled = true;
+            });
+            
+            btnSubmit.style.display = 'none';
+            
+            if (isCorrect) {
+                btnNext.textContent = 'Make Your Move';
+                btnNext.classList.add('visible');
+                btnNext.onclick = () => { quizDialog.close(); completeMove(); };
+            } else {
+                btnNext.textContent = 'Next Question';
+                btnNext.classList.add('visible');
+                btnNext.onclick = () => showQuiz(state.quiz.pendingMove);
+            }
+        }
+
+        function completeMove() {
+            const idx = state.quiz.pendingMove;
+            state.quiz.pendingMove = null;
+            state.quiz.awaiting = false;
+            if (idx !== null && state.gameActive && !state.board[idx]) makeMove(idx);
+            cells.forEach(c => { c.style.pointerEvents='auto'; c.tabIndex=0; });
+        }
+
+        // === AI LOGIC ===
+        function makeAIMove() {
+            if (!state.gameActive) return;
+            const errRate = state.settings.difficulty==='reckless'?0.6 : state.settings.difficulty==='pragmatic'?0.2 : 0;
+            const move = Math.random()<errRate ? getRandomMove() : getBestMove();
+            if (move !== undefined) makeMove(move);
+        }
+
+        function getRandomMove() {
+            const avail = state.board.map((v,i)=>v===null?i:null).filter(v=>v!==null);
+            return avail[Math.floor(Math.random()*avail.length)];
+        }
+
+        function getBestMove() {
+            let best=-Infinity, move;
+            for (let i=0;i<9;i++) if (!state.board[i]) {
+                state.board[i]='O';
+                const score = minimax(state.board, 0, false);
+                state.board[i]=null;
+                if (score>best) { best=score; move=i; }
+            }
+            return move;
+        }
+
+        function minimax(board, depth, isMax) {
+            const scores = {X:-10, O:10, tie:0};
+            for (const [a,b,c] of WIN_CONDS) {
+                if (board[a] && board[a]===board[b] && board[a]===board[c]) return scores[board[a]];
+            }
+            if (board.every(c=>c!==null)) return scores.tie;
+            
+            if (isMax) {
+                let best=-Infinity;
+                for (let i=0;i<9;i++) if (!board[i]) {
+                    board[i]='O';
+                    best = Math.max(minimax(board, depth+1, false), best);
+                    board[i]=null;
+                }
+                return best;
+            } else {
+                let best=Infinity;
+                for (let i=0;i<9;i++) if (!board[i]) {
+                    board[i]='X';
+                    best = Math.min(minimax(board, depth+1, true), best);
+                    board[i]=null;
+                }
+                return best;
+            }
+        }
+
+        // === CONFETTI ===
+        let particles=[], animId;
+        function resizeConfettiCanvas() { confettiCanvas.width=innerWidth; confettiCanvas.height=innerHeight; }
+        addEventListener('resize', resizeConfettiCanvas); resizeConfettiCanvas();
+
+        function fireConfetti() {
+            if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+            particles=[];
+            const colors=['#c5a059','#ffffff','#d4af37','#8b0000'];
+            for (let i=0;i<150;i++) particles.push({
+                x:innerWidth/2, y:innerHeight/2,
+                vx:(Math.random()-.5)*20, vy:(Math.random()-.5)*20-5,
+                size:Math.random()*8+4, color:colors[Math.floor(Math.random()*colors.length)],
+                rot:Math.random()*360, rotSpd:(Math.random()-.5)*10, grav:0.5, drag:0.96
+            });
+            if (animId) cancelAnimationFrame(animId);
+            animateConfetti();
+        }
+
+        function animateConfetti() {
+            ctxConfetti.clearRect(0,0,confettiCanvas.width,confettiCanvas.height);
+            particles.forEach((p,i)=>{
+                p.x+=p.vx; p.y+=p.vy; p.vy+=p.grav; p.vx*=p.drag; p.vy*=p.drag; p.rot+=p.rotSpd;
+                ctxConfetti.save(); ctxConfetti.translate(p.x,p.y); ctxConfetti.rotate(p.rot*Math.PI/180);
+                ctxConfetti.fillStyle=p.color; ctxConfetti.fillRect(-p.size/2,-p.size/2,p.size,p.size); ctxConfetti.restore();
+                if (p.y>innerHeight) particles.splice(i,1);
+            });
+            if (particles.length) animId=requestAnimationFrame(animateConfetti);
+        }
+
+        // === EVENT LISTENERS ===
+        cells.forEach(cell => cell.addEventListener('click', () => {
+            const idx = +cell.dataset.index;
+            if (state.board[idx] || !state.gameActive) return;
+            if (state.settings.mode==='ai' && state.currentPlayer!=='X') return;
+            showQuiz(idx);
+        }));
+
+        cells.forEach(cell => cell.addEventListener('keydown', e => {
+            if (e.key==='Enter' || e.key===' ') { e.preventDefault(); cell.click(); }
+        }));
+
+        document.getElementById('btn-new-round').onclick = newRound;
+        document.getElementById('btn-reset-scores').onclick = () => {
+            state.scores={X:0,O:0,Draw:0}; updateScoreboard(); newRound();
+        };
+        document.getElementById('btn-settings').onclick = () => settingsDialog.showModal();
+        document.getElementById('btn-save-settings').onclick = () => {
+            const fd = new FormData(document.getElementById('settings-form'));
+            state.settings.theme=fd.get('theme');
+            state.settings.glyphs=fd.get('glyphs');
+            state.settings.mode=fd.get('mode');
+            state.settings.difficulty=fd.get('difficulty');
+            state.settings.starter=fd.get('starter');
+            applyTheme(); newRound(); settingsDialog.close();
+        };
+        document.querySelectorAll('input[name="mode"]').forEach(r => 
+            r.onchange = e => aiDiffGroup.style.display = e.target.value==='ai'?'block':'none'
+        );
+        btnSubmit.onclick = submitAnswer;
+
+        quizDialog.addEventListener('keydown', e => {
+            if (e.key==='Escape' && !state.quiz.awaiting) { quizDialog.close(); cells.forEach(c=>{c.style.pointerEvents='auto';c.tabIndex=0;}); }
+        });
+
+        // === INIT ===
+        applyTheme(); updateScoreboard(); updateStatus(`Player ${state.currentPlayer}'s Turn`);
+    </script>
+</body>
+</html>

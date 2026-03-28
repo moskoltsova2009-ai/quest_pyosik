@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Falling Fruit & Grammar Quiz</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;700&display=swap');
+
+        :root {
+            --primary: #FF6B6B;
+            --secondary: #4ECDC4;
+            --accent: #FFE66D;
+            --dark: #2C3E50;
+            --light: #F7F9FC;
+        }
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Nunito', sans-serif;
+            background: linear-gradient(to bottom, #87CEEB, #E0F7FA);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            height: 100vh;
+        }
+
+        /* --- GAME CONTAINER --- */
+        #game-container {
+            position: relative;
+            width: 800px;
+            height: 600px;
+            margin-top: 20px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+            border-radius: 15px;
+            overflow: hidden;
+            background: rgba(255,255,255,0.3);
+            border: 5px solid white;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* --- UI OVERLAYS --- */
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            z-index: 10;
+            text-align: center;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        h1, h2 {
+            font-family: 'Fredoka One', cursive;
+            text-shadow: 3px 3px 0px var(--primary);
+            margin-bottom: 10px;
+        }
+
+        h1 { font-size: 3rem; color: var(--accent); }
+        h2 { font-size: 2.5rem; color: var(--secondary); }
+
+        p { font-size: 1.2rem; margin-bottom: 20px; max-width: 600px; }
+
+        button {
+            background: var(--primary);
+            border: none;
+            padding: 15px 40px;
+            font-size: 1.5rem;
+            color: white;
+            font-family: 'Fredoka One', cursive;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: transform 0.2s, background 0.2s;
+            box-shadow: 0 5px 0 #c0392b;
+        }
+
+        button:hover {
+            transform: scale(1.05);
+            background: #ff5252;
+        }
+
+        button:active {
+            transform: scale(0.95);
+            box-shadow: 0 2px 0 #c0392b;
+            transform: translateY(3px);
+        }
+
+        /* --- HUD --- */
+        #hud {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            right: 10px;
+            display: flex;
+            justify-content: space-between;
+            pointer-events: none;
+            font-family: 'Fredoka One', cursive;
+            font-size: 24px;
+            color: var(--dark);
+            text-shadow: 2px 2px 0px white;
+        }
+
+        /* --- QUIZ MODAL --- */
+        #quiz-modal {
+            background: white;
+            color: var(--dark);
+            border-radius: 20px;
+            padding: 30px;
+            width: 80%;
+            max-width: 500px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+            border: 5px solid var(--secondary);
+        }
+
+        .quiz-question {
+            font-size: 1.5rem;
+            font-weight: bold;
+            margin-bottom: 20px;
+            color: var(--primary);
+        }
+
+        .quiz-options {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .quiz-btn {
+            background: var(--light);
+            color: var(--dark);
+            border: 3px solid var(--secondary);
+            box-shadow: 0 4px 0 #3dbbb3;
+            font-size: 1.2rem;
+            padding: 10px;
+            border-radius: 10px;
+        }
+
+        .quiz-btn:hover {
+            background: var(--secondary);
+            color: white;
+        }
+
+        .feedback {
+            margin-top: 15px;
+            font-weight: bold;
+            font-size: 1.2rem;
+            min-height: 30px;
+        }
+        .correct { color: #27ae60; }
+        .wrong { color: #c0392b; }
+
+    </style>
+</head>
+<body>
+
+    <!-- Game Area -->
+    <div id="game-container">
+        <canvas id="gameCanvas" width="800" height="600"></canvas>
+
+        <!-- HUD -->
+        <div id="hud" class="hidden">
+            <div>Score: <span id="score-display">0</span></div>
+            <div>Lives: <span id="lives-display">❤️❤️❤️</span></div>
+        </div>
+
+        <!-- Start Screen -->
+        <div id="start-screen" class="overlay">
+            <h1>Falling Fruit! 🍎</h1>
+            <p>Catch the falling fruits to earn points.<br>Answer grammar questions to keep your score!<br>Reach 50 points to win!</p>
+            <p style="font-size: 1rem; color: #ddd;">Controls: Mouse or Arrow Keys ← →</p>
+            <button onclick="startGame()">▶ PLAY</button>
+        </div>
+
+        <!-- Game Over Screen -->
+        <div id="game-over-screen" class="overlay hidden">
+            <h1>Game Over 😔</h1>
+            <h2 id="final-score">Score: 0</h2>
+            <button onclick="resetGame()">🔄 Try Again</button>
+        </div>
+
+        <!-- Win Screen -->
+        <div id="win-screen" class="overlay hidden">
+            <h1>YOU'VE WON! 🎉🎆</h1>
+            <h2>Amazing Grammar Skills!</h2>
+            <p>You've reached 50 points and mastered Present Simple vs Continuous.</p>
+            <button onclick="resetGame()">🔄 Play Again</button>
+        </div>
+
+        <!-- Quiz Modal -->
+        <div id="quiz-overlay" class="overlay hidden" style="background: rgba(0,0,0,0.4);">
+            <div id="quiz-modal">
+                <h2 style="font-size: 1.5rem; margin-top:0;">📝 Grammar Time!</h2>
+                <div class="quiz-question" id="q-text">Question goes here...</div>
+                <div class="quiz-options" id="q-options"></div>
+                <div class="feedback" id="q-feedback"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ════════════════════════════════════════════════════════════
+        // ⚙️ НАСТРОЙКИ КАРТИНОК — ВСТАВЛЯЙТЕ ССЫЛКИ СЮДА
+        // ════════════════════════════════════════════════════════════
+        
+        // 🧺 Картинка корзинки (оставьте "" для эмодзи)
+        const BASKET_IMAGE_URL = "";
+        
+        // 🍎🍌🍇 Картинки фруктов — ДОБАВЛЯЙТЕ СКОЛЬКО УГОДНО!
+        // Если массив пустой или ссылки неверные — будут использоваться эмодзи
+        const FRUIT_IMAGE_URLS = [
+            // Примеры (раскомментируйте и замените на свои пути):
+            "images4/apple.png",
+            "images4/pineapple.png",
+            "images4/grapes.png",
+            "images4/orange.png",
+            "images4/lemon.png"
+        ];
+        
+        // ════════════════════════════════════════════════════════════
+
+        // --- GAME CONFIGURATION ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Game State
+        let gameRunning = false;
+        let isPaused = false;
+        let score = 0;
+        let lives = 3;
+        let frameCount = 0;
+        let lastQuizScore = 0;
+
+        // Images
+        let basketImg = new Image();
+        let fruitImgs = [];
+        let useCustomBasket = false;
+        let useCustomFruits = false;
+
+        // Basket settings
+        const basket = { x: 350, y: 520, w: 100, h: 60, speed: 8 };
+        
+        // Game objects
+        let fruits = [];
+        let particles = [];
+
+        // Input
+        let keys = {};
+        let mouseX = 350;
+
+        // --- QUIZ DATA: 20 Questions (Present Simple vs Present Continuous) ---
+        const quizzes = [
+            { q: "Look! It ___ (rain) outside.", options: ["rains", "is raining"], ans: 1 },
+            { q: "She usually ___ (go) to school by bus.", options: ["goes", "is going"], ans: 0 },
+            { q: "They ___ (not/watch) TV right now.", options: ["don't watch", "aren't watching"], ans: 1 },
+            { q: "Water ___ (boil) at 100°C.", options: ["boils", "is boiling"], ans: 0 },
+            { q: "Be quiet! The baby ___ (sleep).", options: ["sleeps", "is sleeping"], ans: 1 },
+            { q: "I ___ (play) tennis every Sunday.", options: ["play", "am playing"], ans: 0 },
+            { q: "Why ___ you ___ (cry)?", options: ["do ... cry", "are ... crying"], ans: 1 },
+            { q: "He never ___ (eat) meat.", options: ["eats", "is eating"], ans: 0 },
+            { q: "Listen! Someone ___ (play) the piano.", options: ["plays", "is playing"], ans: 1 },
+            { q: "We ___ (live) in London.", options: ["live", "are living"], ans: 0 },
+            { q: "Currently, I ___ (read) a good book.", options: ["read", "am reading"], ans: 1 },
+            { q: "The sun ___ (rise) in the East.", options: ["rises", "is rising"], ans: 0 },
+            { q: "What ___ you ___ (do) now?", options: ["do ... do", "are ... doing"], ans: 1 },
+            { q: "My dad ___ (work) in a bank.", options: ["works", "is working"], ans: 0 },
+            { q: "Look! He ___ (run) fast!", options: ["runs", "is running"], ans: 1 },
+            { q: "Cats ___ (hate) water.", options: ["hate", "are hating"], ans: 0 },
+            { q: "I ___ (write) an email now.", options: ["write", "am writing"], ans: 1 },
+            { q: "She ___ (not/like) coffee.", options: ["doesn't like", "isn't liking"], ans: 0 },
+            { q: "They ___ (have) a party tonight.", options: ["have", "are having"], ans: 1 },
+            { q: "We ___ (study) for the test now.", options: ["study", "are studying"], ans: 1 }
+        ];
+
+        // Emojis fallback
+        const fruitEmojis = ['🍎', '🍌', '🍇', '🍊', '🍓', '🍒', '🍍', '🥝', '🍐', '🍑'];
+
+        // ════════════════════════════════════════════════════════════
+        // 🖼️ ЗАГРУЗКА КАРТИНОК
+        // ════════════════════════════════════════════════════════════
+        function loadImages() {
+            // Load basket
+            if (BASKET_IMAGE_URL?.trim()) {
+                basketImg.src = BASKET_IMAGE_URL;
+                basketImg.onload = () => { useCustomBasket = true; };
+                basketImg.onerror = () => { useCustomBasket = false; };
+            }
+
+            // Load fruits array
+            if (FRUIT_IMAGE_URLS?.length > 0) {
+                let loaded = 0;
+                FRUIT_IMAGE_URLS.forEach((url, i) => {
+                    if (url?.trim()) {
+                        const img = new Image();
+                        img.src = url;
+                        fruitImgs[i] = img;
+                        img.onload = () => {
+                            loaded++;
+                            if (loaded === FRUIT_IMAGE_URLS.filter(u => u?.trim()).length) {
+                                useCustomFruits = true;
+                            }
+                        };
+                        img.onerror = () => { fruitImgs[i] = null; };
+                    }
+                });
+            }
+        }
+
+        // ════════════════════════════════════════════════════════════
+        // 🎮 GAME CONTROL
+        // ════════════════════════════════════════════════════════════
+        function startGame() {
+            loadImages();
+            hideAllScreens();
+            document.getElementById('hud').classList.remove('hidden');
+            resetGameVars();
+            gameRunning = true;
+            isPaused = false;
+            requestAnimationFrame(gameLoop);
+        }
+
+        function hideAllScreens() {
+            ['start-screen', 'game-over-screen', 'win-screen'].forEach(id => {
+                document.getElementById(id).classList.add('hidden');
+            });
+        }
+
+        function resetGameVars() {
+            score = 0;
+            lives = 3;
+            fruits = [];
+            particles = [];
+            lastQuizScore = 0;
+            basket.x = canvas.width/2 - basket.w/2;
+            updateHUD();
+        }
+
+        function resetGame() { startGame(); }
+        function gameOver() {
+            gameRunning = false;
+            document.getElementById('final-score').textContent = `Score: ${score}`;
+            document.getElementById('game-over-screen').classList.remove('hidden');
+            document.getElementById('hud').classList.add('hidden');
+        }
+
+        function updateHUD() {
+            document.getElementById('score-display').textContent = score;
+            document.getElementById('lives-display').textContent = '❤️'.repeat(lives);
+        }
+
+        // ════════════════════════════════════════════════════════════
+        // 🎯 INPUT HANDLING
+        // ════════════════════════════════════════════════════════════
+        window.addEventListener('keydown', e => keys[e.key] = true);
+        window.addEventListener('keyup', e => keys[e.key] = false);
+        canvas.addEventListener('mousemove', e => {
+            const rect = canvas.getBoundingClientRect();
+            mouseX = e.clientX - rect.left;
+        });
+
+        // ════════════════════════════════════════════════════════════
+        // 🍎 GAME LOGIC
+        // ════════════════════════════════════════════════════════════
+        function spawnFruit() {
+            const size = 50;
+            const x = Math.random() * (canvas.width - size);
+            const speed = 2 + Math.random() * 3 + Math.min(score * 0.1, 5);
+            
+            // Random emoji index
+            const emojiIdx = Math.floor(Math.random() * fruitEmojis.length);
+            
+            // Random fruit image index (if using custom)
+            const fruitImgIdx = useCustomFruits && fruitImgs.length > 0 
+                ? Math.floor(Math.random() * fruitImgs.length) 
+                : -1;
+
+            fruits.push({ x, y: -size, w: size, h: size, speed, emojiIdx, fruitImgIdx });
+        }
+
+        function createFirework(x, y) {
+            for (let i = 0; i < 30; i++) {
+                particles.push({
+                    x, y,
+                    vx: (Math.random() - 0.5) * 10,
+                    vy: (Math.random() - 0.5) * 10,
+                    life: 80 + Math.random() * 40,
+                    color: `hsl(${Math.random()*360}, 100%, 60%)`
+                });
+            }
+        }
+
+        function update() {
+            if (isPaused) return;
+
+            // Basket movement
+            if (keys['ArrowLeft']) basket.x -= basket.speed;
+            if (keys['ArrowRight']) basket.x += basket.speed;
+            basket.x = Math.max(0, Math.min(canvas.width - basket.w, mouseX - basket.w/2));
+
+            // Spawn fruits
+            if (++frameCount % 50 === 0) spawnFruit();
+
+            // Update fruits
+            for (let i = fruits.length - 1; i >= 0; i--) {
+                const f = fruits[i];
+                f.y += f.speed;
+
+                // Collision with basket
+                if (f.x < basket.x + basket.w - 10 &&
+                    f.x + f.w > basket.x + 10 &&
+                    f.y < basket.y + basket.h &&
+                    f.y + f.h > basket.y) {
+                    score++;
+                    fruits.splice(i, 1);
+                    checkQuiz();
+                    checkWin();
+                    updateHUD();
+                    continue;
+                }
+
+                // Missed fruit
+                if (f.y > canvas.height) {
+                    fruits.splice(i, 1);
+                    if (--lives <= 0) gameOver();
+                    updateHUD();
+                }
+            }
+
+            // Update particles
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.15;
+                p.life--;
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+        }
+
+        function checkQuiz() {
+            if (score > 0 && score % 5 === 0 && score !== lastQuizScore) {
+                lastQuizScore = score;
+                triggerQuiz();
+            }
+        }
+
+        function checkWin() {
+            if (score >= 50) {
+                gameRunning = false;
+				sendResultToParent(true);
+                document.getElementById('win-screen').classList.remove('hidden');
+                document.getElementById('hud').classList.add('hidden');
+                // Fireworks celebration
+                const fw = setInterval(() => {
+                    if (document.getElementById('win-screen').classList.contains('hidden')) {
+                        clearInterval(fw);
+                        return;
+                    }
+                    createFirework(Math.random()*canvas.width, Math.random()*canvas.height*0.6);
+                    draw();
+                }, 150);
+            }
+        }
+
+        // ════════════════════════════════════════════════════════════
+        // ❓ QUIZ SYSTEM
+        // ════════════════════════════════════════════════════════════
+        function triggerQuiz() {
+            isPaused = true;
+            const modal = document.getElementById('quiz-overlay');
+            const q = quizzes[Math.floor(Math.random() * quizzes.length)];
+            
+            document.getElementById('q-text').textContent = q.q;
+            const opts = document.getElementById('q-options');
+            opts.innerHTML = '';
+            document.getElementById('q-feedback').textContent = '';
+
+            q.options.forEach((opt, idx) => {
+                const btn = document.createElement('button');
+                btn.className = 'quiz-btn';
+                btn.textContent = opt;
+                btn.onclick = () => checkAnswer(idx, q.ans);
+                opts.appendChild(btn);
+            });
+
+            modal.classList.remove('hidden');
+        }
+
+        function checkAnswer(selected, correct) {
+            const feedback = document.getElementById('q-feedback');
+            document.querySelectorAll('.quiz-btn').forEach(b => b.disabled = true);
+
+            if (selected === correct) {
+                feedback.textContent = '✅ Correct! Great job!';
+                feedback.className = 'feedback correct';
+            } else {
+                feedback.textContent = '❌ Oops! -5 points';
+                feedback.className = 'feedback wrong';
+                score = Math.max(0, score - 5);
+                updateHUD();
+            }
+            setTimeout(resumeGame, 1200);
+        }
+
+        function resumeGame() {
+            document.getElementById('quiz-overlay').classList.add('hidden');
+            isPaused = false;
+            if (gameRunning) requestAnimationFrame(gameLoop);
+        }
+
+        // ════════════════════════════════════════════════════════════
+        // 🎨 RENDERING
+        // ════════════════════════════════════════════════════════════
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Draw basket
+            if (useCustomBasket && basketImg.complete) {
+                ctx.drawImage(basketImg, basket.x, basket.y, basket.w, basket.h);
+            } else {
+                ctx.font = '55px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('🧺', basket.x + basket.w/2, basket.y + basket.h/2);
+            }
+
+            // Draw fruits
+            ctx.font = '42px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            
+            fruits.forEach(f => {
+                if (useCustomFruits && f.fruitImgIdx >= 0 && fruitImgs[f.fruitImgIdx]?.complete) {
+                    ctx.drawImage(fruitImgs[f.fruitImgIdx], f.x, f.y, f.w, f.h);
+                } else {
+                    ctx.fillText(fruitEmojis[f.emojiIdx], f.x + f.w/2, f.y + f.h/2);
+                }
+            });
+
+            // Draw fireworks
+            particles.forEach(p => {
+                ctx.globalAlpha = p.life / 120;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, 4, 0, Math.PI*2);
+                ctx.fill();
+            });
+            ctx.globalAlpha = 1;
+        }
+
+        function gameLoop() {
+            if (!gameRunning) return;
+            update();
+            draw();
+            if (!isPaused) requestAnimationFrame(gameLoop);
+        }
+
+        // Initial background
+        ctx.fillStyle = '#87CEEB';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    </script>
+	<!-- ============================================
+     СВЯЗЬ С РОДИТЕЛЬСКИМ ОКНОМ
+     ============================================ -->
+<script>
+    // Функция отправки результата в родительское окно
+    function sendResultToParent(success) {
+        // Отправляем сообщение родителю
+        window.parent.postMessage({
+            type: 'taskCompleted',
+            success: success,
+            timestamp: new Date().getTime()
+        }, '*'); // В продакшене укажите конкретный origin вместо '*'
+    }
+
+    // Пример 1: Автоматическая отправка при успехе
+    // Вызовите эту функцию когда игрок завершил задание
+    // sendResultToParent(true);
+
+    // Пример 2: Кнопка "Завершить задание"
+    // Добавьте такую кнопку в вашу игру:
+    /*
+    <button onclick="sendResultToParent(true)" style="...">
+        ✅ Задание выполнено!
+    </button>
+    */
+
+    // Пример 3: Отправка при определенном условии
+    // Например, когда набрано нужное количество очков:
+    /*
+    if (score >= 100) {
+        sendResultToParent(true);
+    }
+    */
+</script>
+</body>
+</html>

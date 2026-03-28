@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Квест: After classes</title>
+    
+    <!-- 
+    ═══════════════════════════════════════════════════════
+    🎨 CSS СТИЛИ ИГРЫ
+    ═══════════════════════════════════════════════════════
+    -->
+    <style>
+        /* ============================
+           БАЗОВЫЕ СТИЛИ И СБРОС
+           ============================ */
+        * { 
+            box-sizing: border-box; 
+            margin: 0; 
+            padding: 0; 
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+            overflow-x: hidden;
+        }
+
+        /* ============================
+           ПАНЕЛЬ УПРАВЛЕНИЯ (ПРАВЫЙ ВЕРХНИЙ УГОЛ)
+           ============================ */
+        .control-panel {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            display: flex;
+            gap: 8px;
+            z-index: 3000;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px;
+            border-radius: 12px;
+            backdrop-filter: blur(10px);
+        }
+
+        .control-btn {
+            padding: 8px 16px;
+            font-size: 13px;
+            font-weight: 600;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: #1a1a2e;
+            color: #fff;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .control-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        .control-btn:active {
+            transform: translateY(0);
+        }
+
+        .control-btn.state { 
+            background: #3498db;
+            color: white;
+        }
+
+        .control-btn.reset { 
+            background: #e74c3c;
+            color: white;
+        }
+
+        .control-btn.good { 
+            background: #27ae60;
+            color: white;
+        }
+
+        .control-btn.neutral { 
+            background: #f39c12;
+            color: white;
+        }
+
+        .control-btn.fail { 
+            background: #c0392b;
+            color: white;
+        }
+
+        /* ============================
+           ГЛАВНЫЙ ЛЕЙАУТ
+           ============================ */
+        .game-container {
+            display: flex;
+            min-height: 100vh;
+            width: 100%;
+        }
+
+        /* ============================
+           САЙДБАР С КНОПКАМИ (СЛЕВА)
+           ============================ */
+        .sidebar {
+            width: 280px;
+            min-width: 280px;
+            background: #fff;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            box-shadow: 4px 0 15px rgba(0, 0, 0, 0.1);
+            z-index: 10;
+            position: sticky;
+            top: 0;
+            height: 100vh;
+        }
+
+        .action-btn {
+            padding: 15px 20px;
+            font-size: 16px;
+            font-weight: 600;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            text-align: left;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .action-btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+            transition: left 0.5s;
+        }
+
+        .action-btn:hover::before { 
+            left: 100%; 
+        }
+
+        .action-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 25px rgba(102, 126, 234, 0.4);
+        }
+
+        .action-btn:active { 
+            transform: translateY(-1px); 
+        }
+
+        .action-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .action-btn:disabled::before { 
+            display: none; 
+        }
+
+        /* Индивидуальные цвета кнопок */
+        .btn-board { 
+            background: linear-gradient(135deg, #2c3e50 0%, #4a6491 100%); 
+        }
+        .btn-tablet { 
+            background: linear-gradient(135deg, #1abc9c 0%, #16a085 100%); 
+        }
+        .btn-phone { 
+            background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%); 
+        }
+        .btn-exit { 
+            background: linear-gradient(135deg, #f39c12 0%, #d35400 100%); 
+            margin-top: auto;
+        }
+
+        /* ============================
+           ЦЕНТРАЛЬНАЯ ОБЛАСТЬ
+           ============================ */
+        .main-stage {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        .background-image-container {
+            width: 100%;
+            max-width: 900px;
+            height: 80vh;
+            background: #f8f9fa;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* 🔧 ВСТАВЬТЕ СЮДА ССЫЛКУ НА ФОН КЛАССА */
+        /* 🔧 ФОН КЛАССА */
+.background-image-container {
+    background-image: url('class.png');
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+}
+
+.background-image-container::before { 
+    display: none; 
+}
+        .background-image-container::before {
+            content: '🏫 Класс (вставьте картинку в CSS выше)';
+            font-size: 24px;
+            color: #999;
+            text-align: center;
+            padding: 20px;
+        }
+
+        /* ============================
+           ПРЕВЬЮ ПРИ НАВЕДЕНИИ
+           ============================ */
+        .hover-preview-container {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 5;
+            pointer-events: none;
+        }
+
+        .hover-preview-image {
+            max-width: 900px;
+            max-height: 650px;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+            border: 4px solid white;
+            animation: popIn 0.3s ease;
+        }
+
+        @keyframes popIn {
+            from { 
+                opacity: 0; 
+                transform: scale(0.8); 
+            }
+            to { 
+                opacity: 1; 
+                transform: scale(1); 
+            }
+        }
+
+        /* ============================
+           МОДАЛЬНОЕ ОКНО
+           ============================ */
+        .modal-overlay {
+            position: fixed;
+            top: 0; 
+            left: 0;
+            width: 100%; 
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            padding: 20px;
+        }
+
+        .modal-window {
+            background: white;
+            border-radius: 20px;
+            width: 100%;
+            max-width: 1000px;
+            max-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            animation: slideDown 0.4s ease;
+            overflow: auto;
+        }
+
+        @keyframes slideDown {
+            from { 
+                opacity: 0; 
+                transform: translateY(-50px); 
+            }
+            to { 
+                opacity: 1; 
+                transform: translateY(0); 
+            }
+        }
+
+        .modal-close-btn {
+            position: absolute;
+            top: 15px; 
+            right: 20px;
+            font-size: 32px;
+            color: #666;
+            cursor: pointer;
+            z-index: 10;
+            transition: color 0.2s;
+            line-height: 1;
+            background: none;
+            border: none;
+            width: 40px; 
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+        }
+
+        .modal-close-btn:hover {
+            color: #e74c3c;
+            background: #f8f9fa;
+        }
+
+        .modal-content {
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            overflow: hidden;
+        }
+
+        .game-iframe {
+            width: 100%;
+            height: 800px;
+            border: none;
+            border-radius: 12px;
+            background: #f1f2f6;
+        }
+
+        .btn-task-complete {
+		display: none !important;
+            padding: 12px 24px;
+            background: linear-gradient(135deg, #27ae60 0%, #2ecc71 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            align-self: flex-end;
+        }
+
+        .btn-task-complete:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(39, 174, 96, 0.4);
+        }
+
+        /* ============================
+           ЭКРАН ФИНАЛА
+           ============================ */
+        .ending-screen {
+            position: fixed;
+            top: 0; 
+            left: 0;
+            width: 100%; 
+            height: 100%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .ending-content {
+            background: white;
+            padding: 40px;
+            border-radius: 24px;
+            max-width: 600px;
+            box-shadow: 0 25px 80px rgba(0, 0, 0, 0.3);
+            animation: popIn 0.5s ease;
+        }
+
+        .ending-title {
+            font-size: 28px;
+            margin-bottom: 15px;
+            color: #2c3e50;
+        }
+
+        .ending-message {
+            font-size: 18px;
+            color: #555;
+            margin-bottom: 25px;
+            line-height: 1.5;
+        }
+
+        .ending-image {
+            max-width: 100%;
+            max-height: 250px;
+            border-radius: 16px;
+            margin-bottom: 25px;
+            object-fit: cover;
+        }
+
+        .btn-restart {
+            padding: 14px 32px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 18px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .btn-restart:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 12px 30px rgba(102, 126, 234, 0.5);
+        }
+
+        /* ============================
+           АДАПТИВНОСТЬ
+           ============================ */
+        @media (max-width: 768px) {
+            .control-panel {
+                top: 10px;
+                right: 10px;
+                flex-wrap: wrap;
+                justify-content: flex-end;
+                max-width: calc(100% - 20px);
+            }
+
+            .control-btn {
+                padding: 6px 12px;
+                font-size: 11px;
+            }
+
+            .game-container { 
+                flex-direction: column; 
+            }
+            .sidebar {
+                width: 100%; 
+                min-width: auto; 
+                height: auto;
+                position: relative; 
+                flex-direction: row;
+                flex-wrap: wrap; 
+                padding: 10px; 
+                gap: 10px;
+            }
+            .action-btn {
+                flex: 1 1 calc(50% - 10px);
+                padding: 12px 15px; 
+                font-size: 14px; 
+                text-align: center;
+            }
+            .btn-exit { 
+                flex: 1 1 100%; 
+                margin-top: 5px; 
+            }
+            .main-stage { 
+                min-height: 60vh; 
+                padding: 10px; 
+            }
+            .background-image-container { 
+                height: 50vh; 
+                border-radius: 16px; 
+            }
+            .hover-preview-image { 
+                max-width: 200px; 
+                max-height: 150px; 
+            }
+            .modal-window { 
+                max-width: 95%; 
+                max-height: 95vh; 
+            }
+            .game-iframe { 
+                height: 350px; 
+            }
+            .ending-content { 
+                padding: 25px; 
+            }
+            .ending-title { 
+                font-size: 22px; 
+            }
+            .ending-message { 
+                font-size: 16px; 
+            }
+        }
+
+        @media (max-width: 480px) {
+            .action-btn { 
+                flex: 1 1 100%; 
+            }
+            .game-iframe { 
+                height: 250px; 
+            }
+        }
+
+        .hidden { 
+            display: none !important; 
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 🎛️ ПАНЕЛЬ УПРАВЛЕНИЯ (ПРАВЫЙ ВЕРХНИЙ УГОЛ) -->
+    <div class="control-panel">
+        <button type="button" class="control-btn state" id="btnState" title="Показать текущее состояние">State</button>
+        <button type="button" class="control-btn reset" id="btnReset" title="Сбросить игру">Reset</button>
+        <button type="button" class="control-btn good" id="btnGood" title="Установить хорошую концовку">Good</button>
+        <button type="button" class="control-btn neutral" id="btnNeutral" title="Установить нейтральную концовку">Neutral</button>
+        <button type="button" class="control-btn fail" id="btnFail" title="Установить плохую концовку">Fail</button>
+    </div>
+
+    <div class="game-container">
+        
+        <!-- 🔘 ЛЕВАЯ ПАНЕЛЬ С КНОПКАМИ -->
+        <nav class="sidebar">
+            <button type="button" class="action-btn btn-board" data-action="board">
+                📚 Поработать у доски
+            </button>
+            <button type="button" class="action-btn btn-tablet" data-action="tablet">
+                📱 Поработать на планшете
+            </button>
+            <button type="button" class="action-btn btn-phone" data-action="phone">
+                🎮 Поиграть в телефоне
+            </button>
+            <button type="button" class="action-btn btn-exit" data-action="exit">
+                🚪 Выйти из класса
+            </button>
+        </nav>
+
+        <!-- 🖼️ ЦЕНТРАЛЬНАЯ ОБЛАСТЬ (КЛАСС) -->
+        <main class="main-stage">
+            <div class="background-image-container">
+                <!-- 🔧 Сюда подгрузится фон класса через CSS -->
+            </div>
+            <div class="hover-preview-container">
+                <img src="" alt="Preview" class="hover-preview-image" style="display: none;">
+            </div>
+        </main>
+
+        <!-- 🪟 МОДАЛЬНОЕ ОКНО ДЛЯ ИГР (скрыто) -->
+        <div id="modal-overlay" class="modal-overlay" style="display: none;">
+            <div class="modal-window">
+                <span class="modal-close-btn" aria-label="Закрыть">&times;</span>
+                <div class="modal-content">
+                    <!-- 🔧 ВСТАВЬТЕ ССЫЛКИ НА ИГРЫ В JS (gameState.urls) -->
+                    <iframe class="game-iframe" src="about:blank" frameborder="0" title="Игра"></iframe>
+                    <button type="button" class="btn-task-complete">✅ Я выполнил задание!</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 🎬 ЭКРАН ФИНАЛА (скрыт) -->
+        <div id="ending-screen" class="ending-screen" style="display: none;">
+            <div class="ending-content">
+                <h2 class="ending-title"></h2>
+                <p class="ending-message"></p>
+                <!-- 🔧 Картинки для концовок задаются в функции checkEnding() -->
+                <img src="" alt="Final" class="ending-image">
+                <button type="button" class="btn-restart">🔄 Начать заново</button>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- 
+    ═══════════════════════════════════════════════════════
+    ⚙️ JAVASCRIPT ЛОГИКА ИГРЫ
+    ═══════════════════════════════════════════════════════
+    -->
+    <script>
+        /**
+         * 🎮 КВЕСТ: Джек-рассел в классе
+         * Полная логика игры
+         */
+        'use strict';
+
+        // ========================================
+        // 1️⃣ СОСТОЯНИЕ ИГРЫ + 🔧 ССЫЛКИ НА ИГРЫ
+        // ========================================
+        const gameState = {
+            // Флаги кликов
+            boardClicked: false,
+            tabletClicked: false,
+            phoneClicked: false,
+            // Флаги успешного прохождения
+            boardPassed: false,
+            tabletPassed: false,
+            
+            // 🔧 🔧 🔧 ВСТАВЬТЕ СЮДА ССЫЛКИ НА ВАШИ ИГРЫ 🔧 🔧 
+            urls: {
+                board: 'fallingfruit.html',      // 📚 Игра у доски
+                tablet: 'tic tac toe quiz Feb26.html',    // 📱 Игра на планшете
+                phone: 'memory sp2 10a.html'       // 🎮 Игра в телефоне
+            }
+        };
+
+        // ========================================
+        // 2️⃣ СЕЛЕКТОРЫ ЭЛЕМЕНТОВ
+        // ========================================
+        const elements = {
+            btnBoard: document.querySelector('.btn-board'),
+            btnTablet: document.querySelector('.btn-tablet'),
+            btnPhone: document.querySelector('.btn-phone'),
+            btnExit: document.querySelector('.btn-exit'),
+            modal: document.querySelector('#modal-overlay'),
+            modalClose: document.querySelector('.modal-close-btn'),
+            modalIframe: document.querySelector('.game-iframe'),
+            modalCompleteBtn: document.querySelector('.btn-task-complete'),
+            previewContainer: document.querySelector('.hover-preview-container'),
+            previewImage: document.querySelector('.hover-preview-image'),
+            endingScreen: document.querySelector('#ending-screen'),
+            endingTitle: document.querySelector('.ending-title'),
+            endingMessage: document.querySelector('.ending-message'),
+            endingImage: document.querySelector('.ending-image'),
+            btnRestart: document.querySelector('.btn-restart'),
+            // Кнопки управления
+            btnState: document.querySelector('#btnState'),
+            btnReset: document.querySelector('#btnReset'),
+            btnGood: document.querySelector('#btnGood'),
+            btnNeutral: document.querySelector('#btnNeutral'),
+            btnFail: document.querySelector('#btnFail')
+        };
+
+        // ========================================
+        // 3️⃣ УПРАВЛЕНИЕ МОДАЛЬНЫМ ОКНОМ
+        // ========================================
+        function openModal(gameUrl, gameType) {
+            // Обновляем флаг клика
+            if (gameType === 'board') gameState.boardClicked = true;
+            if (gameType === 'tablet') gameState.tabletClicked = true;
+            if (gameType === 'phone') gameState.phoneClicked = true;
+            
+            // Загружаем игру в iframe
+            elements.modalIframe.src = gameUrl;
+            elements.modal.style.display = 'flex';
+            document.body.style.overflow = 'hidden'; // Блокируем скролл
+            
+            // Показываем кнопку "Выполнено" только для рабочих заданий
+            if (gameType === 'board' || gameType === 'tablet') {
+                elements.modalCompleteBtn.style.display = 'block';
+                elements.modalCompleteBtn.dataset.type = gameType;
+            } else {
+                elements.modalCompleteBtn.style.display = 'none';
+            }
+        }
+
+        function closeModal() {
+            elements.modal.style.display = 'none';
+            elements.modalIframe.src = 'about:blank'; // Останавливаем игру
+            document.body.style.overflow = '';
+        }
+
+        // ========================================
+        // 4️⃣ ВИЗУАЛИЗАЦИЯ ВЫПОЛНЕННЫХ ЗАДАНИЙ
+        // ========================================
+        function markButtonCompleted(btnElement, gameType) {
+            btnElement.disabled = true;
+            btnElement.textContent = '✅ Выполнено!';
+            btnElement.style.opacity = '0.7';
+            
+            // ⚠️ ВАЖНО: Здесь меняется состояние, которое проверяется в checkEnding()
+            if (gameType === 'board') gameState.boardPassed = true;
+            if (gameType === 'tablet') gameState.tabletPassed = true;
+            
+            console.log(`🎉 Задание "${gameType}" засчитано!`, gameState);
+        }
+
+        // ========================================
+        // 5️⃣ ПРЕВЬЮ ПРИ НАВЕДЕНИИ
+        // ========================================
+        function setupHoverPreviews() {
+            // 🔧 Замените URL на свои картинки-превью при желании
+            const previews = {
+                board: 'board.png',
+                tablet: 'tablet.png',
+				phone: 'phone.png'
+            };
+
+            const showPreview = (url) => {
+                elements.previewImage.src = url;
+                elements.previewImage.style.display = 'block';
+            };
+            const hidePreview = () => {
+                elements.previewImage.style.display = 'none';
+                elements.previewImage.src = '';
+            };
+
+            elements.btnBoard.addEventListener('mouseenter', () => showPreview(previews.board));
+            elements.btnBoard.addEventListener('mouseleave', hidePreview);
+            elements.btnTablet.addEventListener('mouseenter', () => showPreview(previews.tablet));
+            elements.btnTablet.addEventListener('mouseleave', hidePreview);
+			elements.btnPhone.addEventListener('mouseenter', () => showPreview(previews.phone));
+            elements.btnPhone.addEventListener('mouseleave', hidePreview);
+        }
+
+        // ========================================
+        // 6️⃣ 🎭 ЛОГИКА КОНЦОВОК (checkEnding)
+        // ========================================
+        function checkEnding() {
+            // Скрываем интерфейс
+            document.querySelector('.main-stage').style.display = 'none';
+            document.querySelector('.sidebar').style.display = 'none';
+            elements.endingScreen.style.display = 'flex';
+            
+            // 🎭 СЦЕНАРИЙ 1: Плохая концовка ❌
+            // Пёсик не выполнил ни одного рабочего задания
+            if (!gameState.boardPassed && !gameState.tabletPassed) {
+                elements.endingTitle.textContent = '🐾 Учитель недоволен...';
+                elements.endingMessage.innerHTML = `
+                    — Ты совсем не поработал? 😔<br>
+                    Доска и планшет ждут твоих ответов!<br>
+                    <strong>Вернись и попробуй выполнить задания.</strong>
+                `;
+                // 🔧 Замените на свою картинку:
+                elements.endingImage.src = 'ta.png';
+            }
+            // 🎭 СЦЕНАРИЙ 2: Нейтральная концовка ⚠️
+            // Пытался, но не справился (не нажал "Выполнено" в одном или обоих заданиях)
+            else if (!gameState.boardPassed || !gameState.tabletPassed) {
+                elements.endingTitle.textContent = '🐾 Старался — и это главное!';
+                elements.endingMessage.innerHTML = `
+                    — Я вижу, ты пробовал выполнить задания, молодец! 👍<br>
+                    Но что-то пошло не так... Не беда!<br>
+                    <strong>Попробуй ещё раз — у тебя обязательно получится!</strong> 💪
+                `;
+                // 🔧 Замените на свою картинку:
+                elements.endingImage.src = 'tn.png';
+            }
+            // 🎭 СЦЕНАРИЙ 3: Хорошая концовка ✨🏆
+            // Оба рабочих задания выполнены успешно!
+            else if (gameState.boardPassed === true && gameState.tabletPassed === true) {
+                elements.endingTitle.textContent = '🎉 Ура! Отличная работа!';
+                elements.endingMessage.innerHTML = `
+                    — Какой умный пёсик! 🐕✨<br>
+                    Ты выполнил все задания на отлично!<br>
+                    Теперь можно идти гулять...<br>
+                    <em>Молодец!</em>
+                `;
+                // 🔧 Замените на свою картинку:
+                elements.endingImage.src = 'th.png';
+            }
+            
+            elements.btnExit.disabled = true;
+            console.log('🔍 Финальное состояние:', gameState);
+        }
+
+        // ========================================
+        // 7️⃣ ПЕРЕЗАПУСК ИГРЫ
+        // ========================================
+        function restartGame() {
+            // Сброс состояния
+            gameState.boardClicked = false;
+            gameState.tabletClicked = false;
+            gameState.phoneClicked = false;
+            gameState.boardPassed = false;
+            gameState.tabletPassed = false;
+            
+            // Возврат кнопок
+            [elements.btnBoard, elements.btnTablet, elements.btnPhone].forEach(btn => {
+                btn.disabled = false;
+                btn.style.opacity = '1';
+            });
+            elements.btnBoard.textContent = '📚 Поработать у доски';
+            elements.btnTablet.textContent = '📱 Поработать на планшете';
+            elements.btnPhone.textContent = '🎮 Поиграть в телефоне';
+            
+            // Показ интерфейса
+            elements.endingScreen.style.display = 'none';
+            document.querySelector('.main-stage').style.display = 'flex';
+            document.querySelector('.sidebar').style.display = 'flex';
+            elements.btnExit.disabled = false;
+        }
+
+        // ========================================
+        // 8️⃣ ФУНКЦИИ УПРАВЛЕНИЯ (НОВЫЕ КНОПКИ)
+        // ========================================
+        
+        // Показать текущее состояние
+        function showState() {
+            alert(`📊 Текущее состояние игры:\n\n` +
+                  `📚 Доска:\n` +
+                  `   - Кликов: ${gameState.boardClicked}\n` +
+                  `   - Выполнено: ${gameState.boardPassed}\n\n` +
+                  `📱 Планшет:\n` +
+                  `   - Кликов: ${gameState.tabletClicked}\n` +
+                  `   - Выполнено: ${gameState.tabletPassed}\n\n` +
+                  `🎮 Телефон:\n` +
+                  `   - Кликов: ${gameState.phoneClicked}\n\n` +
+                  `🎭 Прогноз концовки: ${
+                      gameState.boardPassed && gameState.tabletPassed ? '✨ ХОРОШАЯ' :
+                      gameState.boardClicked || gameState.tabletClicked ? '⚠️ НЕЙТРАЛЬНАЯ' :
+                      '❌ ПЛОХАЯ'
+                  }`
+            );
+        }
+
+        // Установить хорошую концовку
+        function setGoodEnding() {
+            gameState.boardClicked = true;
+            gameState.tabletClicked = true;
+            gameState.boardPassed = true;
+            gameState.tabletPassed = true;
+            
+            // Визуально обновить кнопки
+            elements.btnBoard.disabled = true;
+            elements.btnBoard.textContent = '✅ Выполнено!';
+            elements.btnBoard.style.opacity = '0.7';
+            
+            elements.btnTablet.disabled = true;
+            elements.btnTablet.textContent = '✅ Выполнено!';
+            elements.btnTablet.style.opacity = '0.7';
+            
+            alert('✅ Установлена ХОРОШАЯ концовка!\nТеперь нажмите "Выйти из класса"');
+            console.log('🟢 Good ending activated', gameState);
+        }
+
+        // Установить нейтральную концовку
+        function setNeutralEnding() {
+            gameState.boardClicked = true;
+            gameState.tabletClicked = true;
+            gameState.boardPassed = true;
+            gameState.tabletPassed = false; // Одно не выполнено
+            
+            // Визуально обновить кнопки
+            elements.btnBoard.disabled = true;
+            elements.btnBoard.textContent = '✅ Выполнено!';
+            elements.btnBoard.style.opacity = '0.7';
+            
+            elements.btnTablet.disabled = false;
+            elements.btnTablet.textContent = '📱 Поработать на планшете';
+            elements.btnTablet.style.opacity = '1';
+            
+            alert('⚠️ Установлена НЕЙТРАЛЬНАЯ концовка!\nТеперь нажмите "Выйти из класса"');
+            console.log('🟡 Neutral ending activated', gameState);
+        }
+
+        // Установить плохую концовку
+        function setFailEnding() {
+            gameState.boardClicked = false;
+            gameState.tabletClicked = false;
+            gameState.boardPassed = false;
+            gameState.tabletPassed = false;
+            
+            // Визуально обновить кнопки
+            elements.btnBoard.disabled = false;
+            elements.btnBoard.textContent = '📚 Поработать у доски';
+            elements.btnBoard.style.opacity = '1';
+            
+            elements.btnTablet.disabled = false;
+            elements.btnTablet.textContent = '📱 Поработать на планшете';
+            elements.btnTablet.style.opacity = '1';
+            
+            alert('❌ Установлена ПЛОХАЯ концовка!\nТеперь нажмите "Выйти из класса"');
+            console.log('🔴 Fail ending activated', gameState);
+        }
+
+        // ========================================
+        // 9️⃣ ИНИЦИАЛИЗАЦИЯ СОБЫТИЙ
+        // ========================================
+        function initEventListeners() {
+            // Открытие игр
+            elements.btnBoard.addEventListener('click', () => {
+                if (!gameState.boardPassed) openModal(gameState.urls.board, 'board');
+            });
+            elements.btnTablet.addEventListener('click', () => {
+                if (!gameState.tabletPassed) openModal(gameState.urls.tablet, 'tablet');
+            });
+            elements.btnPhone.addEventListener('click', () => {
+                openModal(gameState.urls.phone, 'phone');
+            });
+            
+            // Закрытие модалки
+            elements.modalClose.addEventListener('click', closeModal);
+            elements.modal.addEventListener('click', (e) => {
+                if (e.target === elements.modal) closeModal();
+            });
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && elements.modal.style.display !== 'none') closeModal();
+            });
+            
+            // ✅ КНОПКА "Я ВЫПОЛНИЛ ЗАДАНИЕ" — меняет состояние кнопок в меню!
+            elements.modalCompleteBtn.addEventListener('click', () => {
+                const type = elements.modalCompleteBtn.dataset.type;
+                if (type === 'board') markButtonCompleted(elements.btnBoard, 'board');
+                if (type === 'tablet') markButtonCompleted(elements.btnTablet, 'tablet');
+                closeModal();
+            });
+            
+            // Выход из класса → проверка концовки
+            elements.btnExit.addEventListener('click', checkEnding);
+			// ============================================
+// 📨 ОБРАБОТКА СООБЩЕНИЙ ОТ IFRAME
+// ============================================
+window.addEventListener('message', (event) => {
+    // Проверка типа сообщения
+    if (event.data && event.data.type === 'taskCompleted') {
+        console.log('📨 Получено сообщение от iframe:', event.data);
+        
+        // Определяем, какое задание выполнялось
+        const activeGameType = elements.modalCompleteBtn.dataset.type;
+        
+        if (event.data.success) {
+            // Засчитываем выполнение
+            if (activeGameType === 'board') {
+                markButtonCompleted(elements.btnBoard, 'board');
+            } else if (activeGameType === 'tablet') {
+                markButtonCompleted(elements.btnTablet, 'tablet');
+            }
+            
+            // Закрываем модальное окно
+            closeModal();
+            
+            // Показываем уведомление
+            showNotification('🎉 Отлично! Задание выполнено!');
+        }
+    }
+});
+
+// Функция для показа уведомления
+function showNotification(message) {
+    const notification = document.createElement('div');
+    notification.textContent = message;
+    notification.style.cssText = `
+        position: fixed;
+        top: 100px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: linear-gradient(135deg, #27ae60, #2ecc71);
+        color: white;
+        padding: 15px 30px;
+        border-radius: 10px;
+        font-size: 16px;
+        font-weight: 600;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        z-index: 5000;
+        animation: slideDown 0.3s ease;
+    `;
+    
+    document.body.appendChild(notification);
+    
+    setTimeout(() => {
+        notification.remove();
+    }, 2000);
+}
+            
+            // Перезапуск
+            elements.btnRestart.addEventListener('click', restartGame);
+            
+            // Превью
+            setupHoverPreviews();
+
+            // 🎛️ НОВЫЕ КНОПКИ УПРАВЛЕНИЯ
+            elements.btnState.addEventListener('click', showState);
+            elements.btnReset.addEventListener('click', () => {
+                restartGame();
+                alert('🔄 Игра сброшена!');
+            });
+            elements.btnGood.addEventListener('click', setGoodEnding);
+            elements.btnNeutral.addEventListener('click', setNeutralEnding);
+            elements.btnFail.addEventListener('click', setFailEnding);
+        }
+
+        // Запуск после загрузки DOM
+        document.addEventListener('DOMContentLoaded', () => {
+            initEventListeners();
+            console.log('🎮 Игра запущена! Редактируйте gameState.urls для своих игр.');
+            console.log('🎛️ Используйте кнопки в правом верхнем углу для тестирования концовок');
+        });
+    </script>
+</body>
+</html>

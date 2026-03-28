@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Неоновая Игра Мемори</title>
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px 0;
+        }
+
+        h1 {
+            color: #00ffff;
+            margin-bottom: 20px;
+            font-size: 2.5rem;
+            text-shadow: 0 0 10px #00ffff, 0 0 20px #00ffff, 0 0 30px #00ffff;
+        }
+
+        /* НОВОЕ: Стили для таймера */
+        .timer-display {
+            color: #ff00ff;
+            font-size: 1.5rem;
+            margin-bottom: 15px;
+            text-shadow: 0 0 10px #ff00ff;
+            display: none; /* Скрыт по умолчанию */
+        }
+
+        .game-board {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 20px;
+            max-width: 1200px;
+            padding: 20px;
+            justify-content: center;
+        }
+
+        @media (max-width: 1100px) {
+            .game-board {
+                grid-template-columns: repeat(4, 1fr);
+            }
+        }
+
+        @media (max-width: 700px) {
+            .game-board {
+                grid-template-columns: repeat(3, 1fr);
+                gap: 10px;
+            }
+            h1 {
+                font-size: 1.8rem;
+            }
+        }
+
+        .card {
+            width: 160px;
+            height: 220px;
+            perspective: 1000px;
+            cursor: pointer;
+            margin: auto;
+        }
+
+        @media (max-width: 700px) {
+            .card {
+                width: 100px;
+                height: 140px;
+            }
+        }
+
+        .card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+            border-radius: 15px;
+        }
+
+        .card.flipped .card-inner {
+            transform: rotateY(180deg);
+        }
+
+        .card.matched .card-inner {
+            transform: rotateY(180deg);
+            box-shadow: 0 0 30px #00ff00, 0 0 50px #00ff00;
+            border: 3px solid #00ff00;
+        }
+
+        .card-front, .card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            -webkit-backface-visibility: hidden;
+            backface-visibility: hidden;
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 3px solid;
+            box-sizing: border-box;
+        }
+
+        .card-front {
+            background: linear-gradient(45deg, #ff00ff, #00ffff);
+            color: white;
+            font-size: 48px;
+            font-weight: bold;
+            border-color: #ffffff;
+            box-shadow: 0 0 15px #ff00ff, 0 0 30px #00ffff, inset 0 0 20px rgba(255,255,255,0.3);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                box-shadow: 0 0 15px #ff00ff, 0 0 30px #00ffff;
+            }
+            50% {
+                box-shadow: 0 0 25px #ff00ff, 0 0 40px #00ffff;
+            }
+        }
+
+        .card-back {
+            background: linear-gradient(135deg, #1a1a2e, #16213e);
+            transform: rotateY(180deg);
+            overflow: hidden;
+            border-color: #00ffff;
+            box-shadow: 0 0 10px #00ffff;
+        }
+
+        .card-back img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border-radius: 13px;
+        }
+
+        .card-back .word {
+            font-size: 28px;
+            color: #00ffff;
+            padding: 10px;
+            font-weight: bold;
+            word-wrap: break-word;
+            text-shadow: 0 0 10px #00ffff, 0 0 20px #00ffff;
+        }
+
+        @media (max-width: 700px) {
+            .card-front { font-size: 32px; }
+            .card-back .word { font-size: 18px; }
+        }
+
+        button {
+            margin-top: 30px;
+            padding: 15px 30px;
+            font-size: 18px;
+            background: linear-gradient(45deg, #ff00ff, #00ffff);
+            color: white;
+            border: 3px solid #ffffff;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 0 15px #ff00ff, 0 0 30px #00ffff;
+            font-weight: bold;
+        }
+
+        button:hover {
+            transform: scale(1.1);
+            box-shadow: 0 0 25px #ff00ff, 0 0 50px #00ffff;
+        }
+
+        /* НОВОЕ: Стиль для заблокированной кнопки */
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>✨ Find the pair ✨</h1>
+    
+    <!-- НОВОЕ: Блок с таймером -->
+    <div class="timer-display" id="timerDisplay">
+        Memorize: <span id="timer">10</span> sec
+    </div>
+    
+    <div class="game-board" id="gameBoard"></div>
+
+    <!-- НОВОЕ: Добавлен id для кнопки -->
+    <button onclick="restartGame()" id="restartBtn">🎮 Start again</button>
+
+    <script>
+        // ==========================================
+        // НАСТРОЙКИ ИГРЫ
+        // ==========================================
+        
+        const gameData = [
+            { id: 1, type: 'image', content: 'images/toysoldier.png' },
+            { id: 1, type: 'text', content: 'toy soldier' },
+
+            { id: 2, type: 'image', content: 'images/ballerina.png' },
+            { id: 2, type: 'text', content: 'ballerina' },
+
+            { id: 3, type: 'image', content: 'images/on.png' },
+            { id: 3, type: 'text', content: 'on' },
+
+            { id: 4, type: 'image', content: 'images/teddy.png' },
+            { id: 4, type: 'text', content: 'teddy bear' },
+
+            { id: 5, type: 'image', content: 'images/toy box.png' },
+            { id: 5, type: 'text', content: 'toy box' },
+
+            { id: 6, type: 'image', content: 'images/under.png' },
+            { id: 6, type: 'text', content: 'under' },
+
+            { id: 7, type: 'image', content: 'images/near.png' },
+            { id: 7, type: 'text', content: 'near' },
+
+            { id: 8, type: 'image', content: 'images/in.png' },
+            { id: 8, type: 'text', content: 'in' },
+
+            { id: 9, type: 'image', content: 'images/shelf.jpg' },
+            { id: 9, type: 'text', content: 'shelf' },
+        ];
+
+        // НОВОЕ: Время превью в секундах
+        const PREVIEW_TIME = 10;
+
+        // ==========================================
+        // ЛОГИКА ИГРЫ
+        // ==========================================
+
+        const gameBoard = document.getElementById('gameBoard');
+        
+        // НОВОЕ: Элементы таймера и кнопки
+        const timerDisplay = document.getElementById('timerDisplay');
+        const timerElement = document.getElementById('timer');
+        const restartBtn = document.getElementById('restartBtn');
+
+        let hasFlippedCard = false;
+        let lockBoard = false;
+        let firstCard, secondCard;
+        let matchedPairs = 0;
+        
+        // НОВОЕ: Переменные для превью
+        let previewMode = false;
+        let countdownInterval = null;
+
+        function initGame() {
+            gameBoard.innerHTML = '';
+            matchedPairs = 0;
+            hasFlippedCard = false;
+            
+            // НОВОЕ: Блокируем доску и включаем режим превью
+            lockBoard = true;
+            previewMode = true;
+            
+            firstCard = null;
+            secondCard = null;
+
+            // НОВОЕ: Показываем таймер
+            timerDisplay.style.display = 'block';
+            timerElement.textContent = PREVIEW_TIME;
+            restartBtn.disabled = true; // Блокируем кнопку
+
+            let allCards = [...gameData];
+            allCards.sort(() => 0.5 - Math.random());
+
+            allCards.forEach((item, index) => {
+                const card = document.createElement('div');
+                card.classList.add('card');
+                card.dataset.id = item.id; 
+                card.dataset.number = index + 1; 
+
+                let contentHTML = '';
+                if (item.type === 'image') {
+                    contentHTML = `<img src="${item.content}" alt="card image">`;
+                } else {
+                    contentHTML = `<div class="word">${item.content}</div>`;
+                }
+
+                card.innerHTML = `
+                    <div class="card-inner">
+                        <div class="card-front">${index + 1}</div>
+                        <div class="card-back">${contentHTML}</div>
+                    </div>
+                `;
+
+                // НОВОЕ: Сразу переворачиваем карту для превью
+                card.classList.add('flipped');
+
+                card.addEventListener('click', flipCard);
+                gameBoard.appendChild(card);
+            });
+
+            // НОВОЕ: Запускаем обратный отсчёт
+            startCountdown();
+        }
+
+        // НОВОЕ: Функция обратного отсчёта
+        function startCountdown() {
+            let timeLeft = PREVIEW_TIME;
+            
+            countdownInterval = setInterval(() => {
+                timeLeft--;
+                timerElement.textContent = timeLeft;
+
+                if (timeLeft <= 0) {
+                    clearInterval(countdownInterval);
+                    endPreview();
+                }
+            }, 1000);
+        }
+
+        // НОВОЕ: Функция завершения превью
+        function endPreview() {
+            previewMode = false;
+            timerDisplay.style.display = 'none';
+            restartBtn.disabled = false;
+
+            // Переворачиваем все карты обратно
+            const cards = document.querySelectorAll('.card');
+            cards.forEach(card => {
+                card.classList.remove('flipped');
+            });
+
+            // Разблокируем доску после анимации
+            setTimeout(() => {
+                lockBoard = false;
+            }, 600);
+        }
+
+        function flipCard() {
+            if (lockBoard) return;
+            // НОВОЕ: Запрет клика во время превью
+            if (previewMode) return;
+            if (this === firstCard) return;
+
+            this.classList.add('flipped');
+
+            if (!hasFlippedCard) {
+                hasFlippedCard = true;
+                firstCard = this;
+                return;
+            }
+
+            secondCard = this;
+            checkForMatch();
+        }
+
+        function checkForMatch() {
+            let isMatch = firstCard.dataset.id === secondCard.dataset.id;
+            isMatch ? disableCards() : unflipCards();
+        }
+
+        function disableCards() {
+            firstCard.classList.add('matched');
+            secondCard.classList.add('matched');
+            
+            firstCard.removeEventListener('click', flipCard);
+            secondCard.removeEventListener('click', flipCard);
+
+            matchedPairs++;
+            resetBoard();
+
+            if (matchedPairs === gameData.length) {
+                setTimeout(() => alert('🎉 Congratulations! You won! 🎉'), 500);
+            }
+        }
+
+        function unflipCards() {
+            lockBoard = true;
+            setTimeout(() => {
+                firstCard.classList.remove('flipped');
+                secondCard.classList.remove('flipped');
+                resetBoard();
+            }, 1000);
+        }
+
+        function resetBoard() {
+            [hasFlippedCard, lockBoard] = [false, false];
+            [firstCard, secondCard] = [null, null];
+        }
+
+        function restartGame() {
+            // НОВОЕ: Очищаем интервал при перезапуске
+            if (countdownInterval) {
+                clearInterval(countdownInterval);
+            }
+            initGame();
+        }
+
+        initGame();
+    </script>
+</body>
+</html>
